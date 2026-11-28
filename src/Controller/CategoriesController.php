@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\Categories;
 use App\Repository\CategoriesRepository;
 use App\Repository\UsersRepository;
+use App\Service\JwtService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -19,33 +20,28 @@ class CategoriesController extends AbstractController
 
     private $categoriesRepository;
     private $usersRepository;
+    private $jwtService;
 
-    public function __construct(CategoriesRepository $categoriesRepository, UsersRepository $usersRepository)
+    public function __construct(CategoriesRepository $categoriesRepository, UsersRepository $usersRepository, JwtService $jwtService)
     {
         //parent->__construct();
         //header("Access-Control-Allow-Origin: *");
         $this->categoriesRepository = $categoriesRepository;
         $this->usersRepository = $usersRepository;
+        $this->jwtService = $jwtService;
     }
 
     /**
-     * @Route("/", name="categories_index", methods={"POST"})
+     * @Route("/", name="categories_index", methods={"GET"})
      */
     public function index(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $id = $this->checkUser($username, $password);
-
-        if($id === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
+        $id = $user->getId();
 
         $categories = $this->categoriesRepository->findBy(['user'=>$id]);
         $data = [];
@@ -67,19 +63,12 @@ class CategoriesController extends AbstractController
      */
     public function addCategory(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
+        $userId = $user->getId();
         $user = $this->usersRepository->find($userId);
 
         $category =  new Categories();
@@ -96,24 +85,15 @@ class CategoriesController extends AbstractController
     }
 
     /**
-     * @Route("/{id}", name="get_one_category", methods={"POST"})
+     * @Route("/{id}", name="get_one_category", methods={"GET"})
      */
     public function getOneCategory($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
-
         $category = $this->categoriesRepository->findOneBy(['id' => $id]);
         
         $data = [
@@ -131,18 +111,10 @@ class CategoriesController extends AbstractController
      */
     public function updateCategory($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
-        }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
         $entityManager = $this->getDoctrine()->getManager();
         $category = $entityManager->getRepository(Categories::class)->find($id);
@@ -165,18 +137,10 @@ class CategoriesController extends AbstractController
      */
     public function deleteCategory($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
-        }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
         $entityManager = $this->getDoctrine()->getManager();
         $category = $entityManager->getRepository(Categories::class)->find($id);
@@ -188,23 +152,16 @@ class CategoriesController extends AbstractController
     }
 
     /**
-     * @Route("/user/{id}", name="get_user_categories", methods={"POST"})
+     * @Route("/user/{id}", name="get_user_categories", methods={"GET"})
      */
     public function getUserCategories($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
+        $userId = $user->getId();
         if($userId != $id) {
             return new JsonResponse(null, Response::HTTP_OK);
         }
@@ -224,21 +181,4 @@ class CategoriesController extends AbstractController
         return new JsonResponse($data, Response::HTTP_OK);
     }
 
-    protected function checkUser($username, $password)
-    {
-        if($username == '' || $password == '') {
-            return null;
-        } 
-
-        $user = $this->usersRepository->findOneBy([
-            'username'=>$username,
-            'password'=>md5($password),
-            'active'=>1
-        ]);
-
-        if($user) {
-            return $user->getId();
-        }
-        return null;
-    }
 }

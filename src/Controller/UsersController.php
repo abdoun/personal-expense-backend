@@ -3,7 +3,9 @@
 namespace App\Controller;
 
 use App\Entity\Categories;
+use App\Entity\Users;
 use App\Repository\UsersRepository;
+use App\Service\JwtService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,8 +19,9 @@ class UsersController extends AbstractController
 {
 
     private $usersRepository;
+    private $jwtService;
 
-    public function __construct(UsersRepository $usersRepository)
+    public function __construct(UsersRepository $usersRepository, JwtService $jwtService)
     {
         /* header("Access-Control-Allow-Origin: *");
         header('Access-Control-Allow-Credentials: true');
@@ -29,23 +32,18 @@ class UsersController extends AbstractController
         header('Access-Control-Max-Age: 86400');
         header('Content-Type: application/json'); */
         $this->usersRepository = $usersRepository;
+        $this->jwtService = $jwtService;
     }
 
     /**
-     * @Route("/", name="users_index", methods={"POST"})
+     * @Route("/", name="users_index", methods={"GET"})
      */
     public function index(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $user = $this->jwtService->getUserFromRequest($request);
 
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
-        }
-        $username = $data['username'];
-        $password = $data['password'];
-        if(!$this->checkUser($username,$password)) {
-            return new JsonResponse(null, Response::HTTP_OK);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
 
         $users = $this->usersRepository->findAll();
@@ -78,58 +76,63 @@ class UsersController extends AbstractController
      */
     public function signin(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-        
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
-        }
-        $username = $data['username'];
-        $password = $data['password'];
+        $data = json_decode($request->getContent(), true) ?? [];
+        $username = $data['username'] ?? $request->get('username');
+        $password = $data['password'] ?? $request->get('password');
 
-        $id = $this->checkUser($username, $password);
+        $user = $this->authenticate($username, $password);
 
-        if($id !== null) {
-            return new JsonResponse($id, Response::HTTP_OK);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        
-        return new JsonResponse(null, Response::HTTP_OK);
+
+        return new JsonResponse([
+            'token' => $this->jwtService->createToken($user),
+            'expires_in' => 3600,
+        ], Response::HTTP_OK);
     }
 
-    protected function checkUser($username, $password)
+    protected function authenticate($username, $password): ?Users
     {
-        if($username == '' || $password == '') {
+        if ($username === null || $username === '' || $password === null || $password === '') {
             return null;
-        } 
+        }
 
         $user = $this->usersRepository->findOneBy([
-            'username'=>$username,
-            'password'=>md5($password),
-            'active'=>1
+            'username' => $username,
+            'active' => 1,
         ]);
 
-        if($user) {
-            return $user->getId();
+        if ($user === null) {
+            return null;
         }
+
+        $storedHash = $user->getPassword();
+
+        if (password_verify($password, $storedHash)) {
+            return $user;
+        }
+
+        // Existing accounts have md5 hashes; verify once and upgrade them to bcrypt.
+        if (preg_match('/^[a-f0-9]{32}$/i', $storedHash) && hash_equals($storedHash, md5($password))) {
+            $user->setPassword(password_hash($password, PASSWORD_BCRYPT));
+            $this->getDoctrine()->getManager()->flush();
+
+            return $user;
+        }
+
         return null;
     }
 
     /**
-     * @Route("/{id}", name="get_one_user", methods={"GET","POST"})
+     * @Route("/{id}", name="get_one_user", methods={"GET"})
      */
     public function getOneUser($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+        $user = $this->jwtService->getUserFromRequest($request);
 
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
-        }
-        $username = $data['username'];
-        $password = $data['password'];
-        
-        if(!$this->checkUser($username,$password) || $id != $this->checkUser($username,$password)) {
-            return new JsonResponse(null, Response::HTTP_OK);
+        if ($user === null || $user->getId() != $id) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
         $user = $this->usersRepository->findOneBy(['id' => $id]);
         /* $categories = $this->getDoctrine()

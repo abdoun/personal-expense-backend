@@ -14,48 +14,18 @@ users, expense categories, and expenses, and is designed to work with the
 ## API routes
 
 The base URL is `http://localhost` when running with the default Docker Compose
-ports. Routes are defined in the controllers and use JSON request bodies.
+ports. Read endpoints use `GET`; write endpoints use `POST`, `PATCH` or `DELETE`
+with a JSON request body. All protected endpoints require a JWT in the
+`Authorization: Bearer <token>` header. `GET /` is a public health check that
+returns `personal-expense-backend works well`.
 
-### Users
+### Authentication
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/users/login` | Display the sign-in form |
-| `POST` | `/users/signin` | Sign in; returns the user ID or `null` |
-| `POST` | `/users/` | List users (requires credentials) |
-| `GET`, `POST` | `/users/{id}` | Get a user and their categories (requires that user's credentials) |
-
-### Categories
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `POST` | `/categories/` | List categories for the authenticated user |
-| `POST` | `/categories/add` | Create a category |
-| `POST` | `/categories/{id}` | Get a category |
-| `PATCH` | `/categories/update/{id}` | Update a category |
-| `DELETE` | `/categories/delete/{id}` | Delete a category |
-| `POST` | `/categories/user/{id}` | List categories for the authenticated user ID |
-
-### Expenses
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `POST` | `/expenses/` | List expenses |
-| `POST` | `/expenses/add` | Create an expense |
-| `POST` | `/expenses/{id}` | Get an expense |
-| `PATCH` | `/expenses/update/{id}` | Update an expense |
-| `DELETE` | `/expenses/delete/{id}` | Delete an expense |
-| `POST` | `/expenses/category/{id}` | List expenses for a category |
-| `POST` | `/expenses/category/{id}/count` | Count expenses for a category |
-| `POST` | `/expenses/user/{id}` | List expenses for a user |
-| `POST` | `/expenses/user/{id}/count` | Count expenses for a user |
-
-### Request examples
-
-Authenticated routes expect `username` and `password` in the JSON body.
-Category creation and updates also use `name` and `notes`. Expense creation and
-updates use `qty`, `date_time` (`YYYY-MM-DD HH:MM:SS`), `notes`, and `category`
-(the category ID).
+`POST /users/signin` accepts `username` and `password` as JSON and returns
+`{"token":"<jwt>","expires_in":3600}`. Pass that token as a Bearer token on
+every other request. Tokens expire after one hour; sign in again to get a new
+one. Missing, invalid or expired tokens produce HTTP 401 with an empty JSON
+object (`{}`) as the body.
 
 Sign in:
 
@@ -65,25 +35,69 @@ curl -X POST http://localhost/users/signin \
   -d '{"username":"YOUR_USERNAME","password":"YOUR_PASSWORD"}'
 ```
 
+Set `JWT_SECRET` in `.env.local` to a random string before issuing tokens.
+Passwords are stored as bcrypt hashes; existing md5 hashes are verified once at
+sign-in and transparently upgraded to bcrypt. The sample users in
+`migrations/personal_expense.sql` have the password `123456`.
+
+### Users
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/users/login` | Display the sign-in form |
+| `POST` | `/users/signin` | Sign in; returns a JWT |
+| `GET` | `/users/` | List users (requires token) |
+| `GET` | `/users/{id}` | Get a user and their categories (own user only) |
+
+### Categories
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/categories/` | List categories for the authenticated user |
+| `POST` | `/categories/add` | Create a category |
+| `GET` | `/categories/{id}` | Get a category |
+| `PATCH` | `/categories/update/{id}` | Update a category |
+| `DELETE` | `/categories/delete/{id}` | Delete a category |
+| `GET` | `/categories/user/{id}` | List categories for the authenticated user ID |
+
+### Expenses
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/expenses/` | List expenses |
+| `POST` | `/expenses/add` | Create an expense |
+| `GET` | `/expenses/{id}` | Get an expense |
+| `PATCH` | `/expenses/update/{id}` | Update an expense |
+| `DELETE` | `/expenses/delete/{id}` | Delete an expense |
+| `GET` | `/expenses/category/{id}` | List expenses for a category |
+| `GET` | `/expenses/category/{id}/count` | Count expenses for a category |
+| `GET` | `/expenses/user/{id}` | List expenses for a user |
+| `GET` | `/expenses/user/{id}/count` | Count expenses for a user |
+
+### Request examples
+
+Category creation and updates use `name` and `notes`. Expense creation and
+updates use `qty`, `date_time` (`YYYY-MM-DD HH:MM:SS`), `notes`, and `category`
+(the category ID).
+
 List categories:
 
 ```sh
-curl -X POST http://localhost/categories/ \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"YOUR_USERNAME","password":"YOUR_PASSWORD"}'
+curl -H 'Authorization: Bearer YOUR_TOKEN' http://localhost/categories/
 ```
 
 Create an expense:
 
 ```sh
 curl -X POST http://localhost/expenses/add \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
   -H 'Content-Type: application/json' \
-  -d '{"username":"YOUR_USERNAME","password":"YOUR_PASSWORD","qty":-12,"date_time":"2026-11-08 10:00:00","notes":"Lunch","category":1}'
+  -d '{"qty":-12,"date_time":"2026-11-08 10:00:00","notes":"Lunch","category":1}'
 ```
 
-Most endpoints currently respond with HTTP 200 even when authentication fails;
-in that case the JSON response is `null`. See `src/Controller` for response
-shapes and the exact behavior of each route.
+Protected endpoints return HTTP 401 with an empty JSON object (`{}`) when the
+token is missing or invalid. See `src/Controller` for response shapes and the exact
+behavior of each route.
 
 ## Docker Compose setup
 

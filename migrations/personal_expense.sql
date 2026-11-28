@@ -111,5 +111,5 @@ CREATE TABLE `users` (
 -- ----------------------------
 -- Records of users
 -- ----------------------------
-INSERT INTO `users` VALUES ('1', 'abdoun79@gmail.com', 'abdoun79', 'e10adc3949ba59abbe56e057f20f883e', '1', null);
-INSERT INTO `users` VALUES ('2', 'abdoun1979@hotmail.com', 'abdoun1979', 'e10adc3949ba59abbe56e057f20f883e', '1', null);
+INSERT INTO `users` VALUES ('1', 'abdoun79@gmail.com', 'abdoun79', '$2y$12$qnz2fsDdZ79vHPPQawFlh.DassKCNFSufArU5KQEOmRxQGJ/CxkuS', '1', null);
+INSERT INTO `users` VALUES ('2', 'abdoun1979@hotmail.com', 'abdoun1979', '$2y$12$qnz2fsDdZ79vHPPQawFlh.DassKCNFSufArU5KQEOmRxQGJ/CxkuS', '1', null);

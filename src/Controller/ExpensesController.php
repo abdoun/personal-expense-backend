@@ -6,6 +6,7 @@ use App\Entity\Expenses;
 use App\Repository\CategoriesRepository;
 use App\Repository\ExpensesRepository;
 use App\Repository\UsersRepository;
+use App\Service\JwtService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,36 +22,30 @@ class ExpensesController extends AbstractController
     private $expensesRepository;
     private $usersRepository;
     private $categoriesRepository;
+    private $jwtService;
 
     public function __construct(ExpensesRepository $expensesRepository,
-         UsersRepository $usersRepository, 
-         CategoriesRepository $categoriesRepository)
+         UsersRepository $usersRepository,
+         CategoriesRepository $categoriesRepository,
+         JwtService $jwtService)
     {
         //header("Access-Control-Allow-Origin: *");
         $this->expensesRepository = $expensesRepository;
         $this->usersRepository = $usersRepository;
         $this->categoriesRepository = $categoriesRepository;
+        $this->jwtService = $jwtService;
     }
 
     /**
-     * @Route("/", name="expenses_index", methods={"POST"})
+     * @Route("/", name="expenses_index", methods={"GET"})
      */
     public function index(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $id = $this->checkUser($username, $password);
-
-        if($id === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
-
         $expenses = $this->expensesRepository->findAll();
         $data = [];
         foreach ($expenses as $expense) {
@@ -73,19 +68,12 @@ class ExpensesController extends AbstractController
      */
     public function addExpense(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
+        $userId = $user->getId();
         $user = $this->usersRepository->find($userId);
         $category = $this->categoriesRepository->find($data['category']);
 
@@ -105,24 +93,15 @@ class ExpensesController extends AbstractController
     }
 
     /**
-     * @Route("/{id}", name="get_one_expense", methods={"POST"})
+     * @Route("/{id}", name="get_one_expense", methods={"GET"})
      */
     public function getOneExpense($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
-
         $expense = $this->expensesRepository->findOneBy(['id' => $id]);
         
         $data = [
@@ -142,18 +121,10 @@ class ExpensesController extends AbstractController
      */
     public function updateExpense($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
-        }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
         $entityManager = $this->getDoctrine()->getManager();
         $expense = $entityManager->getRepository(Expenses::class)->find($id);
@@ -174,18 +145,10 @@ class ExpensesController extends AbstractController
      */
     public function deleteExpense($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
-        }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
         $entityManager = $this->getDoctrine()->getManager();
         $expense = $entityManager->getRepository(Expenses::class)->find($id);
@@ -197,24 +160,15 @@ class ExpensesController extends AbstractController
     }
 
     /**
-     * @Route("/category/{id}", name="get_category_expenses", methods={"POST"})
+     * @Route("/category/{id}", name="get_category_expenses", methods={"GET"})
      */
     public function getCategoryExpenses($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
-
         $expenses = $this->expensesRepository->findBy(['category' => $id]);
         
         $data = [];
@@ -233,23 +187,16 @@ class ExpensesController extends AbstractController
     }
 
     /**
-     * @Route("/user/{id}", name="get_user_expenses", methods={"POST"})
+     * @Route("/user/{id}", name="get_user_expenses", methods={"GET"})
      */
     public function getUserExpenses($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
+        $userId = $user->getId();
         if($userId != $id) {
             return new JsonResponse(null, Response::HTTP_OK);
         }
@@ -272,23 +219,16 @@ class ExpensesController extends AbstractController
     }
 
     /**
-     * @Route("/user/{id}/count", name="get_user_expenses_count", methods={"POST"})
+     * @Route("/user/{id}/count", name="get_user_expenses_count", methods={"GET"})
      */
     public function getUserExpenses_count($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
+        $userId = $user->getId();
         if($userId != $id) {
             return new JsonResponse(null, Response::HTTP_OK);
         }
@@ -300,24 +240,15 @@ class ExpensesController extends AbstractController
     }
 
     /**
-     * @Route("/category/{id}/count", name="get_category_expenses_count", methods={"POST"})
+     * @Route("/category/{id}/count", name="get_category_expenses_count", methods={"GET"})
      */
     public function getCategoryExpenses_count($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-
-        if($data === null ) {
-            $data['username'] = $request->get('username');
-            $data['password'] = $request->get('password');
+        $data = json_decode($request->getContent(), true) ?? [];
+        $user = $this->jwtService->getUserFromRequest($request);
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $username = $data['username'];
-        $password = $data['password'];
-        $userId = $this->checkUser($username, $password);
-
-        if($userId === null) {
-            return new JsonResponse(null, Response::HTTP_OK);
-        }
- 
         $count = 0;
         $expenses = $this->expensesRepository->findBy(['category' => $id]);
         $count = count($expenses);
@@ -325,21 +256,4 @@ class ExpensesController extends AbstractController
         return new JsonResponse($count, Response::HTTP_OK);
     }
 
-    protected function checkUser($username, $password)
-    {
-        if($username == '' || $password == '') {
-            return null;
-        } 
-
-        $user = $this->usersRepository->findOneBy([
-            'username'=>$username,
-            'password'=>md5($password),
-            'active'=>1
-        ]);
-
-        if($user) {
-            return $user->getId();
-        }
-        return null;
-    }
 }

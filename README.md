@@ -102,42 +102,33 @@ behavior of each route.
 ## Docker Compose setup
 
 The repository includes a Docker Compose stack with an Apache/PHP application
-container, MySQL 8, and Redis. Install Docker Engine with the Compose plugin,
-then:
+container, MySQL 8, and Redis. The image installs the PHP dependencies itself,
+and MySQL seeds itself from `migrations/personal_expense.sql` on first start, so
+a fresh deployment needs only one command after configuring `.env`.
 
 1. Copy `.env.example` to `.env` (`.env` and `.env.local` are gitignored). On
-   the Debian server set `APP_ENV=prod` and `APP_DEBUG=0`, and replace
-   `APP_SECRET`, `JWT_SECRET` and the MySQL passwords with random values. Keep
-   `DATABASE_URL` pointing at the `database` service with MySQL 8 as the server
-   version; `127.0.0.1` would refer to the application container itself.
-   Optionally create `.env.local` for Symfony-only overrides — Docker Compose
-   ignores that file. Use `APP_ENV=dev` for local development.
-2. Install PHP dependencies on the host. The PHP container does not include
-   Composer:
+   the Debian server set `APP_ENV=prod` and replace `APP_SECRET`, `JWT_SECRET`
+   and the MySQL passwords with random values. Compose passes `APP_ENV`,
+   `APP_DEBUG`, `APP_SECRET`, `JWT_SECRET` and `DATABASE_URL` into the app
+   container; `DATABASE_URL` uses the Compose service name `database`, not
+   `127.0.0.1`. Use `APP_ENV=dev` for local development.
+2. Build and start the services:
 
    ```sh
-   composer install
+   docker compose up -d --build
    ```
 
-3. Build and start the services:
-
-   ```sh
-   docker compose up --build -d
-   ```
-
-4. Check service status and, if needed, follow the application and database
-   logs:
+   On a fresh `mysql_data` volume, MySQL automatically imports
+   `migrations/personal_expense.sql`; existing volumes are not re-seeded.
+3. Check service status and logs:
 
    ```sh
    docker compose ps
    docker compose logs -f webserver database
    ```
 
-Clear the Symfony cache whenever environment values change:
-
-```sh
-docker compose exec webserver php bin/console cache:clear
-```
+The application code and `vendor/` are baked into the image, so rebuild after
+changing code: `docker compose up -d --build`.
 
 With the default `.env.example` values, the API is served at
 `http://localhost:8090` and MySQL is published on `127.0.0.1:3308`. Change the
@@ -151,9 +142,8 @@ Stop the stack while keeping its database with:
 docker compose down
 ```
 
-MySQL data lives in the Compose-managed named volume `mysql_data`, so it
-survives restarts and rebuilds. `docker compose down -v` deletes it; after that,
-re-import `migrations/personal_expense.sql` into the fresh database.
+MySQL data lives in the Compose-managed named volume `mysql_data`. `docker compose down -v`
+deletes it; the next `up -d --build` re-seeds from the SQL file automatically.
 
 ## Local setup without Docker
 

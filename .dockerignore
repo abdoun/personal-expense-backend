@@ -1,2 +1,9 @@
-**
-!Dockerfile
+.git
+.env
+.env.local
+.env.example
+var
+vendor
+.docker
+*.md
+*.phar

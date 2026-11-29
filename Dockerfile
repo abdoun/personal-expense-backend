@@ -51,3 +51,20 @@ RUN printf '%s\n' \
     '    CustomLog ${APACHE_LOG_DIR}/access.log combined' \
     '</VirtualHost>' \
     > /etc/apache2/sites-available/000-default.conf
+
+# Application code and dependencies live in the image, so a fresh `up --build`
+# works without running Composer on the host.
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /var/www/html
+COPY composer.json composer.lock ./
+COPY bin/ bin/
+COPY config/ config/
+COPY migrations/ migrations/
+COPY public/ public/
+COPY src/ src/
+RUN composer install --no-scripts --prefer-dist --optimize-autoloader --no-interaction \
+    && mkdir -p var/cache var/log \
+    && chown -R www-data:www-data var
+
+# Symfony 5.1 Dotenv requires the file to exist; real values come from Compose.
+RUN printf 'APP_ENV=prod\n' > /var/www/html/.env

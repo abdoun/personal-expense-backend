@@ -145,13 +145,15 @@ corresponding host port values in `.env` if those ports are already in use;
 the application connects to MySQL using the Compose service name `database`
 regardless of the published host port.
 
-Stop the stack while keeping its database files with:
+Stop the stack while keeping its database with:
 
 ```sh
 docker compose down
 ```
 
-MySQL data is stored under `.docker/data/mysql` by default.
+MySQL data lives in the Compose-managed named volume `mysql_data`, so it
+survives restarts and rebuilds. `docker compose down -v` deletes it; after that,
+re-import `migrations/personal_expense.sql` into the fresh database.
 
 ## Local setup without Docker
 

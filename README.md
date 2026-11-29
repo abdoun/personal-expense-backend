@@ -6,7 +6,7 @@ users, expense categories, and expenses, and is designed to work with the
 
 ## Technology
 
-- PHP 8.4.27
+- PHP 8.4.28
 - Symfony 5.1
 - Doctrine ORM
 - MySQL
@@ -147,7 +147,7 @@ MySQL data is stored under `.docker/data/mysql` by default.
 
 ## Local setup without Docker
 
-1. Install PHP 8.4.27, Composer, and MySQL.
+1. Install PHP 8.4.28, Composer, and MySQL.
 2. Configure `DATABASE_URL` for your local database in `.env.local`.
 3. Install the project dependencies:
 

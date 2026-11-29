@@ -1,4 +1,4 @@
-FROM php:8.4.27-apache-bookworm
+FROM php:8.4.28-apache-bookworm
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libfreetype6-dev \
         libicu-dev \
         libjpeg62-turbo-dev \
+        libonig-dev \
         libpng-dev \
         libsqlite3-dev \
         libzip-dev \

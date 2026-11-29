@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c179dcc8a88841fcbb003dd9cb405325",
+    "content-hash": "3b51fc31bed0ef1e2dbd975468443aa2",
     "packages": [
         {
             "name": "composer/package-versions-deprecated",
@@ -410,6 +410,7 @@
                     "type": "tidelift"
                 }
             ],
+            "abandoned": true,
             "time": "2025-01-01T22:12:03+00:00"
         },
         {
@@ -4771,7 +4772,7 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": "~8.4.27",
+        "php": "~8.4.28",
         "ext-ctype": "*",
         "ext-iconv": "*"
     },

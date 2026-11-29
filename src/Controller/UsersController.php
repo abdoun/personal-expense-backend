@@ -72,6 +72,42 @@ class UsersController extends AbstractController
     }
     
     /**
+     * @Route("/signup", name="user_signup", methods={"POST"})
+     */
+    public function signup(Request $request): JsonResponse
+    {
+        $data = json_decode($request->getContent(), true) ?? [];
+        $username = $data['username'] ?? $request->get('username');
+        $password = $data['password'] ?? $request->get('password');
+        $email = $data['email'] ?? $request->get('email');
+        $notes = $data['notes'] ?? null;
+
+        if (!$username || !$password || !$email) {
+            return new JsonResponse(null, Response::HTTP_BAD_REQUEST);
+        }
+
+        if ($this->usersRepository->findOneBy(['username' => $username]) !== null
+            || $this->usersRepository->findOneBy(['email' => $email]) !== null) {
+            return new JsonResponse(null, Response::HTTP_CONFLICT);
+        }
+
+        $user = new Users();
+        $user->setUsername($username);
+        $user->setPassword(password_hash($password, PASSWORD_BCRYPT));
+        $user->setEmail($email);
+        $user->setActive(true);
+        if ($notes !== null) {
+            $user->setNotes($notes);
+        }
+
+        $entityManager = $this->getDoctrine()->getManager();
+        $entityManager->persist($user);
+        $entityManager->flush();
+
+        return new JsonResponse(['id' => $user->getId()], Response::HTTP_CREATED);
+    }
+
+    /**
      * @Route("/signin", name="user_signin", methods={"POST"})
      */
     public function signin(Request $request): JsonResponse

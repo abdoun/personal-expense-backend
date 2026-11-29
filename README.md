@@ -35,16 +35,28 @@ curl -X POST http://localhost/users/signin \
   -d '{"username":"YOUR_USERNAME","password":"YOUR_PASSWORD"}'
 ```
 
-Set `JWT_SECRET` in `.env.local` to a random string before issuing tokens.
-Passwords are stored as bcrypt hashes; existing md5 hashes are verified once at
-sign-in and transparently upgraded to bcrypt. The sample users in
-`migrations/personal_expense.sql` have the password `123456`.
+Set `JWT_SECRET` in `.env` to a random string before issuing tokens (Docker
+Compose ignores `.env.local`). Passwords are stored as bcrypt hashes; existing
+md5 hashes are verified once at sign-in and transparently upgraded to bcrypt.
+The sample users in `migrations/personal_expense.sql` have the password `123456`.
+
+Sign up (public, creates an active user):
+
+```sh
+curl -X POST http://localhost/users/signup \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"NEW_USER","password":"YOUR_PASSWORD","email":"user@example.com"}'
+```
+
+Returns `{"id":<new user id>}` with HTTP 201. Missing fields return HTTP 400;
+a duplicate username or email returns HTTP 409. Sign in afterwards to get a JWT.
 
 ### Users
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/users/login` | Display the sign-in form |
+| `POST` | `/users/signup` | Create a user (public); returns the new ID |
 | `POST` | `/users/signin` | Sign in; returns a JWT |
 | `GET` | `/users/` | List users (requires token) |
 | `GET` | `/users/{id}` | Get a user and their categories (own user only) |

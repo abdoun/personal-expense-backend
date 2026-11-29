@@ -54,5 +54,3 @@
 .env
 .env.local
 
-# Docker runtime logs
-.docker/logs/

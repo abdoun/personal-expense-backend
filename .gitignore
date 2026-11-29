@@ -56,4 +56,5 @@
 
 # Docker runtime data and logs
 .docker/data/mysql/
+.docker/data/mysql.bak-*/
 .docker/logs/

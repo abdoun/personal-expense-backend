@@ -102,8 +102,8 @@ behavior of each route.
 ## Docker Compose setup
 
 The repository includes a Docker Compose stack with an Apache/PHP application
-container, MySQL 8, phpMyAdmin, and Redis. Install Docker Engine with the Compose
-plugin, then:
+container, MySQL 8, and Redis. Install Docker Engine with the Compose plugin,
+then:
 
 1. Copy `.env.example` to `.env` (`.env` and `.env.local` are gitignored). On
    the Debian server set `APP_ENV=prod` and `APP_DEBUG=0`, and replace
@@ -139,11 +139,11 @@ Clear the Symfony cache whenever environment values change:
 docker compose exec webserver php bin/console cache:clear
 ```
 
-The API is served at `http://localhost` by default. phpMyAdmin is available at
-`http://localhost:8080`. Change the corresponding host port values in `.env`
-if those ports are already in use. MySQL is exposed only on the local machine
-by default; the application connects to it using the Compose service name
-`database`.
+With the default `.env.example` values, the API is served at
+`http://localhost:8090` and MySQL is published on `127.0.0.1:3308`. Change the
+corresponding host port values in `.env` if those ports are already in use;
+the application connects to MySQL using the Compose service name `database`
+regardless of the published host port.
 
 Stop the stack while keeping its database files with:
 

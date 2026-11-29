@@ -1,5 +1,3 @@
-version: "3"
-
 services:
   webserver:
     build: 
@@ -8,7 +6,6 @@ services:
     restart: 'always'
     ports:
       - "${HOST_MACHINE_UNSECURE_HOST_PORT}:80"
-      - "${HOST_MACHINE_SECURE_HOST_PORT}:443"
     links: 
       - database
     volumes: 
@@ -17,7 +14,7 @@ services:
       - ${VHOSTS_DIR-./.docker/config/vhosts}:/etc/apache2/sites-enabled
       - ${LOG_DIR-./.docker/logs/apache2}:/var/log/apache2
     environment:
-      PMA_PORT: ${HOST_MACHINE_PMA_PORT}
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@database:3306/${MYSQL_DATABASE}?serverVersion=8.0&charset=utf8mb4
   database:
     build:
       context: "./.docker/bin/${DATABASE}"
@@ -33,24 +30,6 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-  phpmyadmin:
-    image: phpmyadmin/phpmyadmin
-    container_name: 'phpmyadmin'
-    links:
-      - database
-    environment:
-      PMA_HOST: database
-      PMA_PORT: 3306
-      PMA_USER: ${MYSQL_USER}
-      PMA_PASSWORD: ${MYSQL_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-    ports:
-      - '${HOST_MACHINE_PMA_PORT}:80'
-    volumes: 
-      - /sessions
-      - ${PHP_INI-./.docker/config/php/php.ini}:/usr/local/etc/php/conf.d/php-phpmyadmin.ini
   redis:
     container_name: 'redis'
     image: redis:latest

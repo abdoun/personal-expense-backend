@@ -53,3 +53,7 @@
 
 .env
 .env.local
+
+# Docker runtime data and logs
+.docker/data/mysql/
+.docker/logs/

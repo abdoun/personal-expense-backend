@@ -105,11 +105,13 @@ The repository includes a Docker Compose stack with an Apache/PHP application
 container, MySQL 8, phpMyAdmin, and Redis. Install Docker Engine with the Compose
 plugin, then:
 
-1. Review `.env` and `.env.local`. Set local database credentials and ensure
-   `DATABASE_URL` uses `database` as its hostname, port `3306`, and MySQL 8 as
-   the server version. The hostname must be `database` from inside the
-   application container; `127.0.0.1` would refer to the application container
-   itself. Keep local credentials out of commits.
+1. Copy `.env.example` to `.env` (`.env` and `.env.local` are gitignored). On
+   the Debian server set `APP_ENV=prod` and `APP_DEBUG=0`, and replace
+   `APP_SECRET`, `JWT_SECRET` and the MySQL passwords with random values. Keep
+   `DATABASE_URL` pointing at the `database` service with MySQL 8 as the server
+   version; `127.0.0.1` would refer to the application container itself.
+   Optionally create `.env.local` for Symfony-only overrides — Docker Compose
+   ignores that file. Use `APP_ENV=dev` for local development.
 2. Install PHP dependencies on the host. The PHP container does not include
    Composer:
 
@@ -130,6 +132,12 @@ plugin, then:
    docker compose ps
    docker compose logs -f webserver database
    ```
+
+Clear the Symfony cache whenever environment values change:
+
+```sh
+docker compose exec webserver php bin/console cache:clear
+```
 
 The API is served at `http://localhost` by default. phpMyAdmin is available at
 `http://localhost:8080`. Change the corresponding host port values in `.env`

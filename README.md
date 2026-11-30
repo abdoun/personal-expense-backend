@@ -51,6 +51,28 @@ curl -X POST http://localhost/users/signup \
 Returns `{"id":<new user id>}` with HTTP 201. Missing fields return HTTP 400;
 a duplicate username or email returns HTTP 409. Sign in afterwards to get a JWT.
 
+Change password (requires token and the current password; bcrypt-hashes the new one):
+
+```sh
+curl -X PATCH http://localhost/users/password \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{"current_password":"YOUR_PASSWORD","new_password":"NEW_PASSWORD"}'
+```
+
+Delete your own user (requires token, your user ID and your password). The
+user's expenses and categories are deleted with it:
+
+```sh
+curl -X DELETE http://localhost/users/1 \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{"password":"YOUR_PASSWORD"}'
+```
+
+Both return HTTP 400 for missing fields and HTTP 403 for a wrong password (or
+when deleting another user). Protected routes return HTTP 401 without a valid token.
+
 ### Users
 
 | Method | Path | Purpose |
@@ -60,6 +82,8 @@ a duplicate username or email returns HTTP 409. Sign in afterwards to get a JWT.
 | `POST` | `/users/signin` | Sign in; returns a JWT |
 | `GET` | `/users/` | List users (requires token) |
 | `GET` | `/users/{id}` | Get a user and their categories (own user only) |
+| `PATCH` | `/users/password` | Change your password (token + current password) |
+| `DELETE` | `/users/{id}` | Delete your own user (token + password; cascades data) |
 
 ### Categories
 
@@ -113,17 +137,19 @@ behavior of each route.
 
 ## Docker Compose setup
 
-The repository includes a Docker Compose stack with an Apache/PHP application
-container, MySQL 8, and Redis. The image installs the PHP dependencies itself,
-and MySQL seeds itself from `migrations/personal_expense.sql` on first start, so
-a fresh deployment needs only one command after configuring `.env`.
+The repository includes a Docker Compose stack with two containers:
+`personal-expense-api` (Apache/PHP) and `personal-expense-db` (MySQL 8). The
+image installs the PHP dependencies itself, and MySQL seeds itself from
+`migrations/personal_expense.sql` on first start, so a fresh deployment needs
+only one command after configuring `.env`. MySQL runs with a small buffer pool
+and without performance schema/binlog to keep its memory footprint low.
 
 1. Copy `.env.example` to `.env` (`.env` and `.env.local` are gitignored). On
    the Debian server set `APP_ENV=prod` and replace `APP_SECRET`, `JWT_SECRET`
    and the MySQL passwords with random values. Compose passes `APP_ENV`,
    `APP_DEBUG`, `APP_SECRET`, `JWT_SECRET` and `DATABASE_URL` into the app
-   container; `DATABASE_URL` uses the Compose service name `database`, not
-   `127.0.0.1`. Use `APP_ENV=dev` for local development.
+   container; `DATABASE_URL` uses the Compose service name `personal-expense-db`,
+   not `127.0.0.1`. Use `APP_ENV=dev` for local development.
 2. Build and start the services:
 
    ```sh
@@ -136,7 +162,7 @@ a fresh deployment needs only one command after configuring `.env`.
 
    ```sh
    docker compose ps
-   docker compose logs -f webserver database
+   docker compose logs -f personal-expense-api personal-expense-db
    ```
 
 The application code and `vendor/` are baked into the image, so rebuild after
@@ -145,8 +171,8 @@ changing code: `docker compose up -d --build`.
 With the default `.env.example` values, the API is served at
 `http://localhost:8090` and MySQL is published on `127.0.0.1:3308`. Change the
 corresponding host port values in `.env` if those ports are already in use;
-the application connects to MySQL using the Compose service name `database`
-regardless of the published host port.
+the application connects to MySQL using the Compose service name
+`personal-expense-db` regardless of the published host port.
 
 Stop the stack while keeping its database with:
 

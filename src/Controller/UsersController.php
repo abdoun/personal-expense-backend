@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\Categories;
+use App\Entity\Expenses;
 use App\Entity\Users;
 use App\Repository\UsersRepository;
 use App\Service\JwtService;
@@ -128,6 +129,74 @@ class UsersController extends AbstractController
         ], Response::HTTP_OK);
     }
 
+    /**
+     * @Route("/password", name="change_password", methods={"PATCH"})
+     */
+    public function changePassword(Request $request): JsonResponse
+    {
+        $user = $this->jwtService->getUserFromRequest($request);
+
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
+        }
+
+        $data = json_decode($request->getContent(), true) ?? [];
+        $currentPassword = $data['current_password'] ?? $request->get('current_password');
+        $newPassword = $data['new_password'] ?? $request->get('new_password');
+
+        if (!$currentPassword || !$newPassword) {
+            return new JsonResponse(null, Response::HTTP_BAD_REQUEST);
+        }
+
+        if (!$this->verifyPassword($user, $currentPassword)) {
+            return new JsonResponse(null, Response::HTTP_FORBIDDEN);
+        }
+
+        $user->setPassword(password_hash($newPassword, PASSWORD_BCRYPT));
+        $this->getDoctrine()->getManager()->flush();
+
+        return new JsonResponse(['id' => $user->getId()], Response::HTTP_OK);
+    }
+
+    /**
+     * @Route("/{id}", name="delete_user", methods={"DELETE"})
+     */
+    public function deleteUser($id, Request $request): JsonResponse
+    {
+        $user = $this->jwtService->getUserFromRequest($request);
+
+        if ($user === null) {
+            return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
+        }
+
+        if ($user->getId() != $id) {
+            return new JsonResponse(null, Response::HTTP_FORBIDDEN);
+        }
+
+        $data = json_decode($request->getContent(), true) ?? [];
+        $password = $data['password'] ?? $request->get('password');
+
+        if (!$password) {
+            return new JsonResponse(null, Response::HTTP_BAD_REQUEST);
+        }
+
+        if (!$this->verifyPassword($user, $password)) {
+            return new JsonResponse(null, Response::HTTP_FORBIDDEN);
+        }
+
+        $entityManager = $this->getDoctrine()->getManager();
+        foreach ($this->getDoctrine()->getRepository(Expenses::class)->findBy(['user' => $user->getId()]) as $expense) {
+            $entityManager->remove($expense);
+        }
+        foreach ($this->getDoctrine()->getRepository(Categories::class)->findBy(['user' => $user->getId()]) as $category) {
+            $entityManager->remove($category);
+        }
+        $entityManager->remove($user);
+        $entityManager->flush();
+
+        return new JsonResponse(['deleted' => (int) $id], Response::HTTP_OK);
+    }
+
     protected function authenticate($username, $password): ?Users
     {
         if ($username === null || $username === '' || $password === null || $password === '') {
@@ -143,10 +212,15 @@ class UsersController extends AbstractController
             return null;
         }
 
+        return $this->verifyPassword($user, $password) ? $user : null;
+    }
+
+    protected function verifyPassword(Users $user, $password): bool
+    {
         $storedHash = $user->getPassword();
 
         if (password_verify($password, $storedHash)) {
-            return $user;
+            return true;
         }
 
         // Existing accounts have md5 hashes; verify once and upgrade them to bcrypt.
@@ -154,10 +228,10 @@ class UsersController extends AbstractController
             $user->setPassword(password_hash($password, PASSWORD_BCRYPT));
             $this->getDoctrine()->getManager()->flush();
 
-            return $user;
+            return true;
         }
 
-        return null;
+        return false;
     }
 
     /**

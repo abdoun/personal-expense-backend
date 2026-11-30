@@ -1,39 +1,49 @@
 services:
-  webserver:
+  personal-expense-api:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: php84
+    container_name: personal-expense-api
     restart: 'always'
     ports:
       - "${HOST_MACHINE_UNSECURE_HOST_PORT}:80"
-    links: 
-      - database
+    links:
+      - personal-expense-db
     environment:
       APP_ENV: ${APP_ENV:-prod}
       APP_DEBUG: ${APP_DEBUG:-0}
       APP_SECRET: ${APP_SECRET}
       JWT_SECRET: ${JWT_SECRET}
-      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@database:3306/${MYSQL_DATABASE}?serverVersion=8.0&charset=utf8mb4
-  database:
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@personal-expense-db:3306/${MYSQL_DATABASE}?serverVersion=8.0&charset=utf8mb4
+  personal-expense-db:
     image: mysql:8
-    container_name: 'database'
+    container_name: personal-expense-db
     restart: 'always'
     ports:
       - "127.0.0.1:${HOST_MACHINE_MYSQL_PORT}:3306"
-    volumes: 
+    volumes:
       - mysql_data:/var/lib/mysql
       - ./migrations/personal_expense.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    command:
+      - --innodb-buffer-pool-size=64M
+      - --innodb-log-buffer-size=16M
+      - --innodb-redo-log-capacity=64M
+      - --performance-schema=OFF
+      - --max-connections=50
+      - --table-open-cache=64
+      - --tmp-table-size=16M
+      - --max-heap-table-size=16M
+      - --sort-buffer-size=256K
+      - --read-buffer-size=32K
+      - --read-rnd-buffer-size=64K
+      - --join-buffer-size=256K
+      - --thread-stack=256K
+      - --skip-log-bin
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-  redis:
-    container_name: 'redis'
-    image: redis:latest
-    ports:
-      - "127.0.0.1:${HOST_MACHINE_REDIS_PORT}:6379"
 
 volumes:
   mysql_data:

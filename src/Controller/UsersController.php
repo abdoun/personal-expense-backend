@@ -7,6 +7,8 @@ use App\Entity\Expenses;
 use App\Entity\Users;
 use App\Repository\UsersRepository;
 use App\Service\JwtService;
+use App\Service\ListConfig;
+use App\Service\ListQueryService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,8 +23,9 @@ class UsersController extends AbstractController
 
     private $usersRepository;
     private $jwtService;
+    private $listQuery;
 
-    public function __construct(UsersRepository $usersRepository, JwtService $jwtService)
+    public function __construct(UsersRepository $usersRepository, JwtService $jwtService, ListQueryService $listQuery)
     {
         /* header("Access-Control-Allow-Origin: *");
         header('Access-Control-Allow-Credentials: true');
@@ -34,6 +37,7 @@ class UsersController extends AbstractController
         header('Content-Type: application/json'); */
         $this->usersRepository = $usersRepository;
         $this->jwtService = $jwtService;
+        $this->listQuery = $listQuery;
     }
 
     /**
@@ -41,16 +45,16 @@ class UsersController extends AbstractController
      */
     public function index(Request $request): JsonResponse
     {
-        $user = $this->jwtService->getUserFromRequest($request);
+        $authenticatedUser = $this->jwtService->getUserFromRequest($request);
 
-        if ($user === null) {
+        if ($authenticatedUser === null) {
             return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
 
-        $users = $this->usersRepository->findAll();
-        $data = [];
-        foreach ($users as $user) {
-            $data[] = [
+        $result = $this->listQuery->paginate($request, Users::class, ListConfig::users());
+        $items = [];
+        foreach ($result['items'] as $user) {
+            $items[] = [
                 'id' => $user->getId(),
                 'email' => $user->getEmail(),
                 'username' => $user->getUsername(),
@@ -60,8 +64,12 @@ class UsersController extends AbstractController
             ];
         }
 
-        return new JsonResponse($data, Response::HTTP_OK);
-        
+        return new JsonResponse([
+            'total' => $result['total'],
+            'limit' => $result['limit'],
+            'offset' => $result['offset'],
+            'items' => $items,
+        ], Response::HTTP_OK);
     }
 
     /**

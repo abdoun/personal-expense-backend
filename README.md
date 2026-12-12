@@ -73,6 +73,51 @@ curl -X DELETE http://localhost/users/1 \
 Both return HTTP 400 for missing fields and HTTP 403 for a wrong password (or
 when deleting another user). Protected routes return HTTP 401 without a valid token.
 
+### List endpoints
+
+`GET /users/`, `GET /categories/`, `GET /expenses/`, `GET /categories/user/{id}`,
+`GET /expenses/user/{id}` and `GET /expenses/category/{id}` share the same
+pagination contract. All of them return:
+
+```json
+{"total": 42, "limit": 50, "offset": 0, "items": []}
+```
+
+`total` is the number of rows matching the filters, before `limit`/`offset` are
+applied. Query parameters:
+
+| Parameter | Meaning |
+| --- | --- |
+| `limit` | Page size, 1–100 (default 50; larger values are capped, invalid values ignored) |
+| `offset` | Rows to skip (default 0; negative values ignored) |
+| `sort` | Field to sort by (see below; unknown fields fall back to `id`) |
+| `order` | `asc` or `desc` (default `asc`) |
+
+Filters are exact matches unless suffixed with `_like` (case-insensitive
+substring), `_min`/`_max` (numeric range) or `_from`/`_to` (date range). Unknown
+parameters are ignored.
+
+| Resource | Filter parameters | Sort fields |
+| --- | --- | --- |
+| `/users/` | `id`, `email`, `email_like`, `username`, `username_like`, `active` (`true`/`false`), `notes_like` | `id`, `email`, `username`, `active` |
+| `/categories/` | `id`, `user`, `name`, `name_like`, `notes_like` | `id`, `name`, `notes` |
+| `/expenses/` | `id`, `user`, `category`, `qty`, `qty_min`, `qty_max`, `date_from`, `date_to`, `notes_like` | `id`, `user`, `category`, `qty`, `date_time`, `notes` |
+
+Examples:
+
+```sh
+curl -H 'Authorization: Bearer YOUR_TOKEN' \
+  'http://localhost/expenses/?date_from=2026-01-01&qty_min=-100&sort=date_time&order=desc&limit=20&offset=40'
+```
+
+Expense and category listings are scoped to the authenticated user, so one
+user cannot read another user's records. The `/expenses/user/{id}` and
+`/categories/user/{id}` routes still require `id` to be your own user ID.
+
+The count routes (`/expenses/user/{id}/count`, `/expenses/category/{id}/count`)
+return a bare integer and accept the same expense filters; they now use a SQL
+`COUNT` instead of loading every expense into memory.
+
 ### Users
 
 | Method | Path | Purpose |

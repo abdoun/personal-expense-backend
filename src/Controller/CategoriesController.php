@@ -6,6 +6,8 @@ use App\Entity\Categories;
 use App\Repository\CategoriesRepository;
 use App\Repository\UsersRepository;
 use App\Service\JwtService;
+use App\Service\ListConfig;
+use App\Service\ListQueryService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,14 +23,16 @@ class CategoriesController extends AbstractController
     private $categoriesRepository;
     private $usersRepository;
     private $jwtService;
+    private $listQuery;
 
-    public function __construct(CategoriesRepository $categoriesRepository, UsersRepository $usersRepository, JwtService $jwtService)
+    public function __construct(CategoriesRepository $categoriesRepository, UsersRepository $usersRepository, JwtService $jwtService, ListQueryService $listQuery)
     {
         //parent->__construct();
         //header("Access-Control-Allow-Origin: *");
         $this->categoriesRepository = $categoriesRepository;
         $this->usersRepository = $usersRepository;
         $this->jwtService = $jwtService;
+        $this->listQuery = $listQuery;
     }
 
     /**
@@ -36,26 +40,24 @@ class CategoriesController extends AbstractController
      */
     public function index(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true) ?? [];
         $user = $this->jwtService->getUserFromRequest($request);
         if ($user === null) {
             return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $id = $user->getId();
 
-        $categories = $this->categoriesRepository->findBy(['user'=>$id]);
-        $data = [];
-        foreach ($categories as $category) {
-            $data[] = [
-                'id' => $category->getId(),
-                'name' => $category->getName(),
-                'notes' => $category->getNotes(),
-                'user' => $category->getUser()->getId()
-            ];
-        }
+        $result = $this->listQuery->paginate(
+            $request,
+            Categories::class,
+            ListConfig::categories(),
+            ['e.user' => $user->getId()]
+        );
 
-        return new JsonResponse($data, Response::HTTP_OK);
-        
+        return new JsonResponse([
+            'total' => $result['total'],
+            'limit' => $result['limit'],
+            'offset' => $result['offset'],
+            'items' => $this->serializeCategories($result['items'], false),
+        ], Response::HTTP_OK);
     }
 
     /**
@@ -156,29 +158,47 @@ class CategoriesController extends AbstractController
      */
     public function getUserCategories($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true) ?? [];
         $user = $this->jwtService->getUserFromRequest($request);
         if ($user === null) {
             return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $userId = $user->getId();
-        if($userId != $id) {
+        if ($user->getId() != $id) {
             return new JsonResponse(null, Response::HTTP_OK);
         }
 
-        $categories = $this->categoriesRepository->findBy(['user' => $id]);
-        
-        $data = [];
+        $result = $this->listQuery->paginate(
+            $request,
+            Categories::class,
+            ListConfig::categories(),
+            ['e.user' => $id]
+        );
+
+        return new JsonResponse([
+            'total' => $result['total'],
+            'limit' => $result['limit'],
+            'offset' => $result['offset'],
+            'items' => $this->serializeCategories($result['items'], true),
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * @param Categories[] $categories
+     */
+    private function serializeCategories(array $categories, bool $withUsername): array
+    {
+        $items = [];
         foreach ($categories as $category) {
-            $data[] = [
+            $items[] = [
                 'id' => $category->getId(),
                 'name' => $category->getName(),
                 'notes' => $category->getNotes(),
-                'user' => $category->getUser()->getusername()
+                'user' => $withUsername
+                    ? $category->getUser()->getUsername()
+                    : $category->getUser()->getId(),
             ];
         }
 
-        return new JsonResponse($data, Response::HTTP_OK);
+        return $items;
     }
 
 }

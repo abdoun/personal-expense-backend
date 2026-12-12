@@ -7,6 +7,8 @@ use App\Repository\CategoriesRepository;
 use App\Repository\ExpensesRepository;
 use App\Repository\UsersRepository;
 use App\Service\JwtService;
+use App\Service\ListConfig;
+use App\Service\ListQueryService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,17 +25,20 @@ class ExpensesController extends AbstractController
     private $usersRepository;
     private $categoriesRepository;
     private $jwtService;
+    private $listQuery;
 
     public function __construct(ExpensesRepository $expensesRepository,
          UsersRepository $usersRepository,
          CategoriesRepository $categoriesRepository,
-         JwtService $jwtService)
+         JwtService $jwtService,
+         ListQueryService $listQuery)
     {
         //header("Access-Control-Allow-Origin: *");
         $this->expensesRepository = $expensesRepository;
         $this->usersRepository = $usersRepository;
         $this->categoriesRepository = $categoriesRepository;
         $this->jwtService = $jwtService;
+        $this->listQuery = $listQuery;
     }
 
     /**
@@ -41,26 +46,24 @@ class ExpensesController extends AbstractController
      */
     public function index(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true) ?? [];
         $user = $this->jwtService->getUserFromRequest($request);
         if ($user === null) {
             return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $expenses = $this->expensesRepository->findAll();
-        $data = [];
-        foreach ($expenses as $expense) {
-            $data[] = [
-                'id' => $expense->getId(),
-                'qty' => $expense->getQty(),
-                'date_time' => $expense->getDateTime()->format('Y-m-d H:i:s'),
-                'notes' => $expense->getNotes(),
-                'user' => $expense->getUser()->getId(),
-                'category' => $expense->getCategory()->getId()
-            ];
-        }
 
-        return new JsonResponse($data, Response::HTTP_OK);
-        
+        $result = $this->listQuery->paginate(
+            $request,
+            Expenses::class,
+            ListConfig::expenses(),
+            ['e.user' => $user->getId()]
+        );
+
+        return new JsonResponse([
+            'total' => $result['total'],
+            'limit' => $result['limit'],
+            'offset' => $result['offset'],
+            'items' => $this->serializeExpenses($result['items'], false),
+        ], Response::HTTP_OK);
     }
 
     /**
@@ -164,26 +167,24 @@ class ExpensesController extends AbstractController
      */
     public function getCategoryExpenses($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true) ?? [];
         $user = $this->jwtService->getUserFromRequest($request);
         if ($user === null) {
             return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $expenses = $this->expensesRepository->findBy(['category' => $id]);
-        
-        $data = [];
-        foreach ($expenses as $expense) {
-            $data[] = [
-                'id' => $expense->getId(),
-                'qty' => $expense->getQty(),
-                'date_time' => $expense->getDateTime()->format('Y-m-d H:i:s'),
-                'notes' => $expense->getNotes(),
-                'user' => $expense->getUser()->getId(),
-                'category' => $expense->getCategory()->getName()
-            ];
-        }
 
-        return new JsonResponse($data, Response::HTTP_OK);
+        $result = $this->listQuery->paginate(
+            $request,
+            Expenses::class,
+            ListConfig::expenses(),
+            ['e.user' => $user->getId(), 'e.category' => $id]
+        );
+
+        return new JsonResponse([
+            'total' => $result['total'],
+            'limit' => $result['limit'],
+            'offset' => $result['offset'],
+            'items' => $this->serializeExpenses($result['items'], true),
+        ], Response::HTTP_OK);
     }
 
     /**
@@ -191,31 +192,27 @@ class ExpensesController extends AbstractController
      */
     public function getUserExpenses($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true) ?? [];
         $user = $this->jwtService->getUserFromRequest($request);
         if ($user === null) {
             return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $userId = $user->getId();
-        if($userId != $id) {
+        if ($user->getId() != $id) {
             return new JsonResponse(null, Response::HTTP_OK);
         }
 
-        $expenses = $this->expensesRepository->findBy(['user' => $id]);
-        
-        $data = [];
-        foreach ($expenses as $expense) {
-            $data[] = [
-                'id' => $expense->getId(),
-                'qty' => $expense->getQty(),
-                'date_time' => $expense->getDateTime()->format('Y-m-d H:i:s'),
-                'notes' => $expense->getNotes(),
-                'user' => $expense->getUser()->getUsername(),
-                'category' => $expense->getCategory()->getName()
-            ];
-        }
+        $result = $this->listQuery->paginate(
+            $request,
+            Expenses::class,
+            ListConfig::expenses(),
+            ['e.user' => $id]
+        );
 
-        return new JsonResponse($data, Response::HTTP_OK);
+        return new JsonResponse([
+            'total' => $result['total'],
+            'limit' => $result['limit'],
+            'offset' => $result['offset'],
+            'items' => $this->serializeExpenses($result['items'], true),
+        ], Response::HTTP_OK);
     }
 
     /**
@@ -223,19 +220,21 @@ class ExpensesController extends AbstractController
      */
     public function getUserExpenses_count($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true) ?? [];
         $user = $this->jwtService->getUserFromRequest($request);
         if ($user === null) {
             return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $userId = $user->getId();
-        if($userId != $id) {
+        if ($user->getId() != $id) {
             return new JsonResponse(null, Response::HTTP_OK);
         }
-        $count = 0;
-        $expenses = $this->expensesRepository->findBy(['user' => $id]);
-        $count = count($expenses);
-        
+
+        $count = $this->listQuery->count(
+            $request,
+            Expenses::class,
+            ListConfig::expenses(),
+            ['e.user' => $id]
+        );
+
         return new JsonResponse($count, Response::HTTP_OK);
     }
 
@@ -244,16 +243,43 @@ class ExpensesController extends AbstractController
      */
     public function getCategoryExpenses_count($id, Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true) ?? [];
         $user = $this->jwtService->getUserFromRequest($request);
         if ($user === null) {
             return new JsonResponse(null, Response::HTTP_UNAUTHORIZED);
         }
-        $count = 0;
-        $expenses = $this->expensesRepository->findBy(['category' => $id]);
-        $count = count($expenses);
-        
+
+        $count = $this->listQuery->count(
+            $request,
+            Expenses::class,
+            ListConfig::expenses(),
+            ['e.user' => $user->getId(), 'e.category' => $id]
+        );
+
         return new JsonResponse($count, Response::HTTP_OK);
+    }
+
+    /**
+     * @param Expenses[] $expenses
+     */
+    private function serializeExpenses(array $expenses, bool $withNames): array
+    {
+        $items = [];
+        foreach ($expenses as $expense) {
+            $items[] = [
+                'id' => $expense->getId(),
+                'qty' => $expense->getQty(),
+                'date_time' => $expense->getDateTime()->format('Y-m-d H:i:s'),
+                'notes' => $expense->getNotes(),
+                'user' => $withNames
+                    ? $expense->getUser()->getUsername()
+                    : $expense->getUser()->getId(),
+                'category' => $withNames
+                    ? $expense->getCategory()->getName()
+                    : $expense->getCategory()->getId(),
+            ];
+        }
+
+        return $items;
     }
 
 }

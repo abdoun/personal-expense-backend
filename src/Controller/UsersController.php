@@ -9,6 +9,7 @@ use App\Repository\UsersRepository;
 use App\Service\JwtService;
 use App\Service\ListConfig;
 use App\Service\ListQueryService;
+use App\Service\CaptchaService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -24,8 +25,9 @@ class UsersController extends AbstractController
     private $usersRepository;
     private $jwtService;
     private $listQuery;
+    private $captchaService;
 
-    public function __construct(UsersRepository $usersRepository, JwtService $jwtService, ListQueryService $listQuery)
+    public function __construct(UsersRepository $usersRepository, JwtService $jwtService, ListQueryService $listQuery, CaptchaService $captchaService)
     {
         /* header("Access-Control-Allow-Origin: *");
         header('Access-Control-Allow-Credentials: true');
@@ -38,6 +40,7 @@ class UsersController extends AbstractController
         $this->usersRepository = $usersRepository;
         $this->jwtService = $jwtService;
         $this->listQuery = $listQuery;
+        $this->captchaService = $captchaService;
     }
 
     /**
@@ -81,6 +84,14 @@ class UsersController extends AbstractController
     }
     
     /**
+     * @Route("/captcha", name="user_captcha", methods={"GET"})
+     */
+    public function captcha(): JsonResponse
+    {
+        return new JsonResponse($this->captchaService->generate(), Response::HTTP_OK);
+    }
+
+    /**
      * @Route("/signup", name="user_signup", methods={"POST"})
      */
     public function signup(Request $request): JsonResponse
@@ -90,6 +101,12 @@ class UsersController extends AbstractController
         $password = $data['password'] ?? $request->get('password');
         $email = $data['email'] ?? $request->get('email');
         $notes = $data['notes'] ?? null;
+        $captchaId = $data['captcha_id'] ?? $request->get('captcha_id');
+        $captchaAnswer = $data['captcha_answer'] ?? $request->get('captcha_answer');
+
+        if (!$this->captchaService->verify($captchaId, $captchaAnswer)) {
+            return new JsonResponse(['error' => 'captcha_invalid'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         if (!$username || !$password || !$email) {
             return new JsonResponse(null, Response::HTTP_BAD_REQUEST);
@@ -124,6 +141,12 @@ class UsersController extends AbstractController
         $data = json_decode($request->getContent(), true) ?? [];
         $username = $data['username'] ?? $request->get('username');
         $password = $data['password'] ?? $request->get('password');
+        $captchaId = $data['captcha_id'] ?? $request->get('captcha_id');
+        $captchaAnswer = $data['captcha_answer'] ?? $request->get('captcha_answer');
+
+        if (!$this->captchaService->verify($captchaId, $captchaAnswer)) {
+            return new JsonResponse(['error' => 'captcha_invalid'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         $user = $this->authenticate($username, $password);
 

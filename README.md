@@ -6,7 +6,7 @@ users, expense categories, and expenses, and is designed to work with the
 
 ## Technology
 
-- PHP 8.4.28
+- PHP 8.4.29
 - Symfony 5.1
 - Doctrine ORM
 - MySQL
@@ -230,7 +230,7 @@ deletes it; the next `up -d --build` re-seeds from the SQL file automatically.
 
 ## Local setup without Docker
 
-1. Install PHP 8.4.28, Composer, and MySQL.
+1. Install PHP 8.4.29, Composer, and MySQL.
 2. Configure `DATABASE_URL` for your local database in `.env.local`.
 3. Install the project dependencies:
 
